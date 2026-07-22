@@ -1,0 +1,54 @@
+name: rag-webui
+
+services:
+  openwebui:
+    container_name: di-webui
+    # Swap to your fork's build once you've run the docker build step:
+    # image: di-solutions/open-webui:dev
+    image: ghcr.io/open-webui/open-webui:main
+    ports:
+      - "3000:8080"
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - WEBUI_NAME=Dialed In Legal
+      - CONTENT_EXTRACTION_ENGINE=docling
+      - DOCLING_SERVER_URL=http://docling:5001
+      # --- offline / no-phone-home hardening ---
+      - OFFLINE_MODE=1
+      - HF_HUB_OFFLINE=1
+      - ENABLE_VERSION_UPDATE_CHECK=false
+      - ANONYMIZED_TELEMETRY=false
+      - SCARF_NO_ANALYTICS=true
+      - DO_NOT_TRACK=true
+      - ENABLE_OPENAI_API=false
+    volumes:
+      - ./data/openwebui:/app/backend/data
+    depends_on:
+      - ollama
+      - docling
+
+  ollama:
+    container_name: ollama
+    image: ollama/ollama:latest
+    environment:
+      # Keep models pinned in memory so they don't unload between demo prompts
+      - OLLAMA_KEEP_ALIVE=-1
+      # Allow chat + embedding model resident at the same time
+      - OLLAMA_MAX_LOADED_MODELS=3
+    volumes:
+      - ./data/ollama:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  docling:
+    container_name: docling
+    image: ghcr.io/docling-project/docling-serve:latest
+    ports:
+      - "5001:5001"
+    environment:
+      - DOCLING_SERVE_ENABLE_UI=1
